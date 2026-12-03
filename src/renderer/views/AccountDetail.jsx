@@ -1,5 +1,6 @@
 import React from 'react';
 import HelpMenu from '../components/HelpMenu.jsx';
+import IconButton from '../components/IconButton.jsx';
 import StatTile from '../components/StatTile.jsx';
 import { Avatar, ColorPicker } from '../components/Avatar.jsx';
 import { colorOf, colorName } from '../lib/colors.js';
@@ -93,38 +94,34 @@ export default function AccountDetail({
         <div className="actions">
           {isRunning ? (
             <>
-              <button className="primary" onClick={() => actions.show(account)} title="Bring this account's Claude window to the front">Show</button>
-              <button className="subtle" onClick={() => actions.close(account)}>Close</button>
+              <IconButton icon="window" tone="primary" text="Show" label="Show"
+                hint="Brings this account's Claude window to the front" onClick={() => actions.show(account)} />
+              <IconButton icon="close" tone="strong" label="Close"
+                hint="Closes this account's Claude window" onClick={() => actions.close(account)} />
             </>
           ) : (
             <>
-              <button className="primary" onClick={() => actions.launch(account)} disabled={missing && !isDefault}>
-                Launch
-              </button>
-              <button className="subtle" disabled title="Not running">Close</button>
+              <IconButton icon="play" tone="primary" text="Launch" label="Launch"
+                hint="Opens Claude as this account" onClick={() => actions.launch(account)} disabled={missing && !isDefault} />
+              <IconButton icon="close" tone="strong" label="Close" hint="Not running" disabled />
             </>
           )}
+          <span className="actions-gap" aria-hidden="true" />
           {!isDefault && (
-            <button className="ghost" onClick={() => actions.signInHelp(account)} title="How to sign in to this account's Claude window">
-              Sign-in help
-            </button>
+            <IconButton icon="signin" label="Sign-in help"
+              hint="Shows how to sign in to this account's Claude window" onClick={() => actions.signInHelp(account)} />
           )}
-          <button className="ghost" onClick={() => actions.shortcut(account)}>Shortcut</button>
-          <button className="ghost" onClick={() => actions.useVsCodeAccount(account)} title="Make VS Code use this account">
-            Use in VS Code
-          </button>
-          <button className="ghost" onClick={() => actions.openTerminal(account)} title="Open a Claude Code terminal for this account">
-            Terminal
-          </button>
-          <button className="ghost" onClick={() => actions.startRename(account)}>Rename</button>
-          <button
-            className="ghost"
-            onClick={() => actions.startDelete(account)}
-            disabled={isDefault}
-            title={isDefault ? 'The default account cannot be deleted.' : 'Delete permanently'}
-          >
-            Delete
-          </button>
+          <IconButton icon="shortcut" label="Shortcut"
+            hint="Puts a shortcut on your desktop that opens this account" onClick={() => actions.shortcut(account)} />
+          <IconButton icon="code" label="Use in VS Code"
+            hint="Makes VS Code's Claude Code use this account" onClick={() => actions.useVsCodeAccount(account)} />
+          <IconButton icon="terminal" label="Terminal"
+            hint="Opens a Claude Code terminal as this account" onClick={() => actions.openTerminal(account)} />
+          <IconButton icon="rename" label="Rename"
+            hint="Changes this account's name in Multi-Claude" onClick={() => actions.startRename(account)} />
+          <IconButton icon="trash" tone="danger" label="Delete"
+            hint={isDefault ? 'The default account cannot be deleted' : 'Deletes this account and its profile folder for good'}
+            onClick={() => actions.startDelete(account)} disabled={isDefault} />
         </div>
         <HelpMenu />
       </div>
@@ -152,9 +149,9 @@ export default function AccountDetail({
         <div className="panel">
           <div className="panel-title" style={{ justifyContent: 'space-between' }}>
             <span>Usage limits</span>
-            <button className="ghost" onClick={() => actions.refreshLimits(true)} disabled={limitsLoading}>
-              {limitsLoading ? 'Refreshing…' : 'Refresh'}
-            </button>
+            <IconButton icon="refresh" label={limitsLoading ? 'Refreshing…' : 'Refresh'}
+              hint="Reads this account's usage limits again" spin={limitsLoading}
+              onClick={() => actions.refreshLimits(true)} disabled={limitsLoading} />
           </div>
           <div style={{ marginTop: 12 }}>
             <LimitsBlock row={limitRow} actions={actions} cliMissing={limits && !limits.cli} />

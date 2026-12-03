@@ -416,9 +416,10 @@ button.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
 
 .acct {
   position: relative;
-  /* Always two lines: icon and name on top, the buttons underneath. */
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* One line: icon and name on the left, the buttons on the right. In a
+     narrow window the buttons drop to a second line, still on the right. */
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   column-gap: 13px;
   row-gap: 12px;
@@ -436,14 +437,14 @@ button.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
 .acct:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 var(--glass-hi), 0 24px 44px -26px rgba(0,0,0,0.95); }
 .acct.missing { opacity: 0.55; }
 
-.acct .info { min-width: 0; }
+.acct .info { flex: 1 1 240px; min-width: 0; }
 .acct .name { display: flex; align-items: center; gap: 8px; font-weight: 560; margin-bottom: 3px; }
 .acct .meta {
   color: var(--muted); font-size: 11.5px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   user-select: text;
 }
-.acct .actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.acct .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #4a4845; flex-shrink: 0; }
 .dot.running { background: var(--good); box-shadow: 0 0 0 3px rgba(12, 163, 12, 0.18); }
@@ -1777,9 +1778,95 @@ button.uf-icon:hover:not(:disabled) { background: var(--gloss-neutral-hover); bo
   overflow: hidden; text-overflow: ellipsis; white-space: pre;
 }
 .chat-actions { display: flex; gap: 6px; flex-shrink: 0; }
-/* Remote Control tag, between a chat's name and its buttons. */
-.chat-status { display: flex; align-items: center; flex-shrink: 0; }
-.chat-status .pill { white-space: nowrap; }
+/* Remote Control, as one small icon between a chat's name and its buttons:
+   lit when it is on, faint when it is off. */
+.chat-remote {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  color: var(--muted); opacity: 0.4;
+}
+.chat-remote.on {
+  color: var(--accent-hi); opacity: 1;
+  background: var(--accent-dim); box-shadow: inset 0 0 0 1px rgba(217, 119, 87, 0.35);
+}
+.chat-behind { color: var(--accent-hi); }
+
+/* ------------------------------------------------ icon buttons and tooltips -- */
+
+/* A button that shows an icon instead of a word. Square, the same height as
+   every other button, so a row of them lines up and each is easy to hit. */
+button.icon-btn {
+  width: var(--btn-h, 32px); height: var(--btn-h, 32px); padding: 0; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: var(--gloss-neutral, rgba(255, 255, 255, 0.06));
+  color: var(--text);
+}
+button.icon-btn .btn-icon { display: block; flex-shrink: 0; opacity: 0.9; }
+button.icon-btn:hover:not(:disabled) { background: var(--gloss-neutral-hover, rgba(255, 255, 255, 0.12)); }
+button.icon-btn:hover:not(:disabled) .btn-icon { opacity: 1; }
+button.icon-btn:disabled .btn-icon { opacity: 0.45; }
+/* The one action in a group that keeps its word. */
+button.icon-btn.with-text { width: auto; min-width: 92px; padding: 0 14px 0 12px; font-weight: 560; }
+
+/* The row's main action: brighter, so the eye lands on it first. */
+button.icon-btn.tone-strong {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.12));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+button.icon-btn.tone-strong:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.17));
+}
+/* Launch / Show: the app's terracotta. */
+button.icon-btn.tone-primary {
+  border-color: rgba(217, 119, 87, 0.6); color: #fff;
+  background: linear-gradient(180deg, #ee9a7a, #d97757 55%, #c4623f);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 8px -2px rgba(217, 119, 87, 0.7);
+}
+button.icon-btn.tone-primary:hover:not(:disabled) { filter: brightness(1.07); background: linear-gradient(180deg, #ee9a7a, #d97757 55%, #c4623f); }
+/* Needs attention (Use here). */
+button.icon-btn.tone-accent {
+  border-color: rgba(217, 119, 87, 0.55); color: #ffc7b2;
+  background: linear-gradient(180deg, rgba(240, 150, 115, 0.38), rgba(217, 119, 87, 0.16));
+}
+button.icon-btn.tone-accent:hover:not(:disabled) { background: linear-gradient(180deg, rgba(240, 150, 115, 0.5), rgba(217, 119, 87, 0.24)); }
+/* Destructive: quiet until pointed at. */
+button.icon-btn.tone-danger:hover:not(:disabled) {
+  border-color: rgba(226, 75, 74, 0.6); color: #ffb4b4;
+  background: linear-gradient(180deg, rgba(226, 75, 74, 0.34), rgba(226, 75, 74, 0.14));
+}
+@keyframes icon-spin { to { transform: rotate(360deg); } }
+button.icon-btn.spin .btn-icon { animation: icon-spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { button.icon-btn.spin .btn-icon { animation: none; } }
+
+/* A little air between the main action and the tools after it. */
+.actions-gap { width: 6px; flex-shrink: 0; }
+
+.tip-anchor { display: inline-flex; flex-shrink: 0; }
+.tip {
+  position: fixed; z-index: 4000; pointer-events: none;
+  max-width: 260px; padding: 8px 11px 9px; border-radius: 10px;
+  background: #24211f; border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex; flex-direction: column; gap: 3px;
+  opacity: 0; transform: translateY(3px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.tip.below { transform: translateY(-3px); }
+.tip.shown { opacity: 1; transform: none; }
+.tip-label { font-size: 12.5px; font-weight: 600; color: #fff; line-height: 1.3; }
+.tip-hint { font-size: 11.5px; color: #b9b5ae; line-height: 1.4; }
+.tip::after {
+  content: ''; position: absolute; left: var(--tip-arrow, 50%); bottom: -5px;
+  width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg);
+  background: #24211f;
+  border-right: 1px solid rgba(255, 255, 255, 0.16); border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tip.below::after {
+  bottom: auto; top: -5px;
+  border: 0; border-left: 1px solid rgba(255, 255, 255, 0.16); border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
 
 .modal.copy-chat { max-width: 480px; }
 .copy-step { margin-top: 16px; }

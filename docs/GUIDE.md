@@ -88,6 +88,10 @@ Each account has one main button that follows its state:
 | Running | **Close** | Quits that account's Claude (asks first) |
 
 - A green dot on an account means its window is open.
+- **Launch** and **Show** carry their word. Every other action on an account is a small
+  icon button: **Close** (circled ×), **Shortcut**, **Use in VS Code**, **Terminal**,
+  **Rename** and **Delete**. Rest the pointer on any icon and a tooltip names it and says
+  what it does.
 - **Close** stops anything running in that window, such as an active chat. You stay signed
   in and nothing is deleted.
 - If Multi-Claude can't tell whether an account is running, it shows **Launch**. Launching
@@ -222,34 +226,37 @@ the account.
 ## Claude Code chats
 
 Each account's page lists its **Claude Code chats**: the ones from its Terminal and VS Code,
-and the ones from its own Claude Desktop **Code tab** (tagged `Code tab`).
+and the ones from its own Claude Desktop **Code tab** (their details line starts with
+`Code tab`).
 
 Claude Desktop keeps every account's Code-tab chats together in `~/.claude`, where plain
 `claude` keeps its chats too. The **Default** account lists everything in that folder
-(tagged `~/.claude`).
+(details line starting with `~/.claude`).
 
 Each chat shows its title, project folder, when it was last used and its size. A **green
 dot** means it is open right now.
 
-A `Code tab` chat also shows **Remote on** or **Remote off**: whether Remote Control is
-turned on for it, as Claude Desktop recorded it. Multi-Claude only shows this. Turn Remote
-Control on or off in Claude Desktop itself.
+A `Code tab` chat also has a small **signal icon**: lit when Remote Control is on for it,
+faint when it is off, as Claude Desktop recorded it. Multi-Claude only shows this. Turn
+Remote Control on or off in Claude Desktop itself.
 
 **Search** the list with the box at its top: type part of a chat's title or its project
 folder. Every word you type must match. **Esc** or **×** clears it.
 
+The buttons on a chat are icons. Rest the pointer on one to see its name and what it does.
+
 | Button | What it does |
 |---|---|
-| **Continue** | Opens a terminal as this account, in the chat's folder, carrying on the chat. A `Code tab` or `~/.claude` chat continues as the account plain `claude` is signed in to |
-| **Close** (open chats only) | Ends that chat's Claude Code, after asking. The conversation so far is kept |
-| **Copy to…** | Copies the chat to another account (below) |
+| **Continue** (play icon) | Opens a terminal as this account, in the chat's folder, carrying on the chat. A `Code tab` or `~/.claude` chat continues as the account plain `claude` is signed in to |
+| **Close** (circled ×, open chats only) | Ends that chat's Claude Code, after asking. The conversation so far is kept |
+| **Copy** (two-squares icon) | Copies the chat to another account, or shares it (below) |
 
 ### Copying a chat to another account
 
 For a chat you started **in the wrong account**, for example work started in your personal
 account.
 
-1. Click **Copy to…** on the chat. (Close it first if it has a green dot.)
+1. Click the **Copy** icon on the chat. (Close it first if it has a green dot.)
 2. **Which account should get it?** Pick the account.
 3. **Where should it show?** Tick one or both:
    - **Claude Desktop's Code tab** (ticked by default): the chat appears in that account's
@@ -263,6 +270,44 @@ account.
 >   account's usage. Earlier reasoning steps don't carry over; the conversation does.
 > - The other account's own skills, MCP servers and settings apply from then on.
 > - The chat's project folder must still exist on this PC.
+
+### Sharing a chat between two accounts
+
+For one chat you want to **continue from two of your accounts**. Copying makes a separate
+chat; sharing puts the **same** chat in both accounts' Code tabs, so each sees the other's
+messages. It works for `Code tab` chats only.
+
+1. Click the **Copy** icon on the chat and pick the account.
+2. Choose **Share** instead of **Copy**.
+3. Click **Share with …**. That account's Claude window must be **closed**; the dialog offers
+   a **Close** button if it is open.
+
+Both accounts' lists now show the chat tagged `Shared`, naming the other account.
+
+**Use it from one account at a time.** A Claude window that is already open keeps showing the
+chat as it was, and does not show the other account's new messages. To switch:
+
+1. On the account you want to use, click **Use here** on the chat. This ends the chat
+   everywhere it is loaded and, with **Restart …'s Claude window** ticked (the default),
+   restarts that account's Claude window. Anything running in that account's other chats
+   stops too.
+2. Open the chat in that account's Code tab. It shows the latest messages.
+
+**Use here** only shows when it is needed: the other account has sent messages since this
+account last used the chat, and this account's Claude window is open. The chat's details line
+then says `new messages from …`. If the window is closed, just launch the account and open
+the chat.
+
+**Stop sharing** (the broken-link icon) takes the chat out of one account's Code tab (its window must be closed). The
+conversation stays in the other account.
+
+> [!NOTE]
+> - If both accounts send while each has the chat loaded, the conversation splits and some
+>   messages stop showing. **Use here** before every switch avoids this.
+> - After a switch, the first reply re-reads the whole chat on that account's usage. Between
+>   different organizations Claude also shows a notice that earlier thinking can't be reused.
+> - Claude Desktop sometimes moves a long chat to a new internal id. The other account then
+>   stops seeing new messages: share the chat again from the account that has them.
 
 > [!WARNING]
 > Only copy chats between accounts **you own**. Copying is a manual, one-chat-at-a-time tool

@@ -442,13 +442,34 @@ function desktopChats(profileDir) {
           const t = typeof e.title === 'string' ? e.title.trim() : '';
           out.set(e.cliSessionId.toLowerCase(), {
             title: t && !PLACEHOLDER_TITLES.has(t.toLowerCase()) ? clip(t) : null,
-            remoteControl: e.remoteControlUserEnabled === true
+            remoteControl: e.remoteControlUserEnabled === true,
+            completedTurns: Number.isInteger(e.completedTurns) ? e.completedTurns : 0,
+            lastActivityAt: Number(e.lastActivityAt) || 0,
+            file: path.join(dir, name)
           });
         } catch { /* one being written */ }
       }
     }
   }
   return out;
+}
+
+/**
+ * Take one chat out of a profile's Code-tab list (stop sharing it with that
+ * account). Only the list entry goes: the conversation in ~/.claude stays.
+ * The caller makes sure that profile's Claude window is closed. Returns how
+ * many entries were removed.
+ */
+async function removeDesktopEntry({ profileDir, cliSessionId }) {
+  if (typeof cliSessionId !== 'string' || !UUID.test(cliSessionId)) throw err('bad_id', 'That is not a chat id.');
+  const found = desktopChats(profileDir).get(cliSessionId.toLowerCase());
+  if (!found) return 0;
+  try {
+    await fsp.rm(found.file, { force: true });
+  } catch (e) {
+    throw err('remove_failed', "The chat could not be taken out of that account's Code tab. Nothing was changed.", e);
+  }
+  return 1;
 }
 
 function looksLikeEntry(e) {
@@ -507,6 +528,6 @@ async function addDesktopEntry({ profileDir, cliSessionId, cwd, title, completed
 }
 
 module.exports = {
-  listChats, copyChat, closeChat, removeChatFiles, addDesktopEntry, newestDesktopEntry, desktopChats,
+  listChats, copyChat, closeChat, removeChatFiles, addDesktopEntry, removeDesktopEntry, newestDesktopEntry, desktopChats,
   findChat, describe, parseLines, UUID
 };

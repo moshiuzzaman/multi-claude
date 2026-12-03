@@ -81,7 +81,8 @@ Code-tab chats show whether Remote Control is on.
 
 #### 📤 Copy a chat to another account `NEW`
 Started a chat in the wrong account? Copy it to the right one, for its terminal, VS Code or
-Claude Desktop's Code tab. The original stays where it was.
+Claude Desktop's Code tab. The original stays where it was. Or **share** a Code-tab chat, so
+two of your accounts continue the same chat, taking turns.
 → [Copying a chat](GUIDE.md#copying-a-chat-to-another-account)
 
 #### ⏰ Scheduled message `NEW`

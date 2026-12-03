@@ -4,6 +4,7 @@ import { Meter, desktopMeters, DesktopAsOf } from '../components/AccountLimits.j
 import { bytes, relativeTime } from '../lib/format.js';
 import { Avatar } from '../components/Avatar.jsx';
 import { AccountCheckPill } from '../components/AccountCheck.jsx';
+import IconButton from '../components/IconButton.jsx';
 
 /**
  * One card per account. Each card shows only that account's own figures —
@@ -62,15 +63,16 @@ function AccountCard({ account, running, scanOk, limitRow, size, lastUsed, cliMi
         </div>
         {isRunning ? (
           <div className="acct-card-btns">
-            <button className="primary" onClick={stop(() => actions.show(account))} title="Bring this account's Claude window to the front">Show</button>
-            <button className="subtle" onClick={stop(() => actions.close(account))}>Close</button>
+            <IconButton icon="window" tone="primary" text="Show" label="Show"
+              hint="Brings this account's Claude window to the front" onClick={stop(() => actions.show(account))} />
+            <IconButton icon="close" tone="strong" label="Close"
+              hint="Closes this account's Claude window" onClick={stop(() => actions.close(account))} />
           </div>
         ) : (
           <div className="acct-card-btns">
-            <button className="primary" disabled={missing && !isDefault} onClick={stop(() => actions.launch(account))}>
-              Launch
-            </button>
-            <button className="subtle" disabled title="Not running" onClick={stop(() => {})}>Close</button>
+            <IconButton icon="play" tone="primary" text="Launch" label="Launch"
+              hint="Opens Claude as this account" disabled={missing && !isDefault} onClick={stop(() => actions.launch(account))} />
+            <IconButton icon="close" tone="strong" label="Close" hint="Not running" disabled />
           </div>
         )}
       </div>
@@ -127,9 +129,9 @@ export default function Dashboard({
           </div>
         </div>
         <span className="spacer" />
-        <button className="ghost" onClick={() => actions.refreshLimits(true)} disabled={limitsLoading}>
-          {limitsLoading ? 'Refreshing…' : 'Refresh limits'}
-        </button>
+        <IconButton icon="refresh" label={limitsLoading ? 'Refreshing…' : 'Refresh limits'}
+          hint="Reads every account's usage limits again" spin={limitsLoading}
+          onClick={() => actions.refreshLimits(true)} disabled={limitsLoading} />
         <button className="primary" onClick={onAdd}>+ Add account</button>
         <HelpMenu />
       </div>

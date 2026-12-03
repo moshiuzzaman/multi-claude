@@ -123,6 +123,12 @@ function createService(deps) {
 
   const ccDirFor = (a) => (deps.ccRoot ? path.join(deps.ccRoot, a.id) : null);
 
+  // When "Use here" last brought a shared chat up to date in an account:
+  // `${accountId}:${chatId}` -> time. Kept only while Multi-Claude runs.
+  const usedHereAt = new Map();
+  // Claude Desktop stamps an entry a moment after the message itself.
+  const BEHIND_SLACK_MS = 2000;
+
   // Where an account's Claude Code chats live (Copy a chat to another account). The
   // Default account also shows ~/.claude: plain `claude` and Claude Desktop's
   // Code tab keep their chats there. Every other account shows only the
@@ -1276,13 +1282,25 @@ function createService(deps) {
         const mine = chatsMod.desktopChats(a.dir);
         if (s.own && mine.size === 0) continue;
         const opts = { isAlive: deps.isAlive, ...(s.own ? { only: new Set(mine.keys()) } : {}) };
+        // A shared chat: one this account's Code tab lists and another
+        // account's Code tab lists too (the same conversation in ~/.claude).
+        const others = data.accounts.filter((o) => o.id !== a.id && o.dir)
+          .map((o) => ({ id: o.id, label: o.label, chats: chatsMod.desktopChats(o.dir) }));
         for (const c of chatsMod.listChats(s.dir, opts)) {
-          const d = mine.get(c.id.toLowerCase());
+          const key = c.id.toLowerCase();
+          const d = mine.get(key);
           // remoteControl: true/false for this account's own Code-tab chats,
           // null where it is not known (other chats in ~/.claude).
+          const sharers = d ? others.filter((o) => o.chats.has(key)) : [];
+          // Behind: another account used this shared chat after this account
+          // last did, so this account's open window shows an old copy of it.
+          const myLast = Math.max(d ? d.lastActivityAt : 0, usedHereAt.get(`${a.id}:${key}`) || 0);
+          const theirLast = Math.max(0, ...sharers.map((o) => o.chats.get(key).lastActivityAt));
           out.push({
             ...c, title: (d && d.title) || c.title, source: s.source,
-            remoteControl: d ? d.remoteControl : null
+            remoteControl: d ? d.remoteControl : null,
+            sharedWith: sharers.map((o) => ({ id: o.id, label: o.label })),
+            behind: sharers.length > 0 && theirLast > myLast + BEHIND_SLACK_MS
           });
         }
       }
@@ -1361,6 +1379,80 @@ function createService(deps) {
         throw e;
       }
       return { id: r.id, cwd: r.cwd, title: r.title };
+    },
+
+    /**
+     * Share one chat with another account: its Claude Desktop Code tab gets
+     * an entry pointing at the same conversation in ~/.claude, so both
+     * accounts continue one chat. Nothing is copied. Only while that
+     * account's Claude window is closed (Claude Desktop reads the list at
+     * start and writes it back). The two accounts take turns: a window that
+     * already has the chat loaded does not re-read it.
+     */
+    async shareChat({ fromId, toId, chatId, source = 'desktop' }) {
+      const a = find(fromId);
+      const b = find(toId);
+      if (a.id === b.id) throw err('same_account', 'Pick a different account to share with.');
+      const home = deps.homeClaudeDir;
+      if (!home || source === 'account') {
+        throw err('unsupported', 'Only Claude Desktop Code-tab chats can be shared. Use Copy for this one.');
+      }
+      const fromDir = chatSourceDir(a, source, chatId);
+      if (!b.dir || !fs.existsSync(b.dir)) throw err('missing', `${b.label}'s Claude profile folder is missing.`);
+
+      const key = String(chatId).toLowerCase();
+      const chat = chatsMod.listChats(fromDir, { isAlive: deps.isAlive, only: new Set([key]) })[0];
+      if (!chat) throw err('missing', 'That chat is no longer there.');
+      if (!chat.folderExists) throw err('folder_missing', "The chat's project folder is not on this PC.");
+      if (chatsMod.desktopChats(b.dir).has(key)) throw err('exists', `${b.label} already has this chat.`);
+
+      const { dirs, ok } = await scanner.scan();
+      if (!ok) throw err('scan_failed', "Couldn't check whether its Claude window is open. Try again.");
+      if (dirs.map(P.normalizeDir).includes(P.normalizeDir(b.dir))) {
+        throw err('window_open', `Close ${b.label}'s Claude window first, then share again.`);
+      }
+
+      const mine = chatsMod.desktopChats(a.dir).get(key);
+      const title = (mine && mine.title) || chat.title || 'Shared chat';
+      await chatsMod.addDesktopEntry({
+        profileDir: b.dir, cliSessionId: chat.id, cwd: chat.cwd, title,
+        completedTurns: mine ? mine.completedTurns : 0, entryId: crypto.randomUUID(),
+        // Dated as the chat's last use, not now: sharing is not a message, so
+        // it must not make the first account look behind.
+        now: Math.round((mine && mine.lastActivityAt) || chat.lastUsed)
+      });
+      return { id: chat.id, cwd: chat.cwd, title };
+    },
+
+    /**
+     * Note that this account's Claude window was just restarted for a shared
+     * chat (Use here), so it is up to date until the other account uses it.
+     */
+    async usedChatHere({ id, chatId }) {
+      const a = find(id);
+      usedHereAt.set(`${a.id}:${String(chatId).toLowerCase()}`, Date.now());
+      return { ok: true };
+    },
+
+    /**
+     * Stop sharing: take the chat out of this account's Code tab. Refused
+     * unless another account's Code tab still lists it, so a chat can never
+     * be removed from the only place it shows. The conversation is kept.
+     */
+    async unshareChat({ id, chatId }) {
+      const a = find(id);
+      const key = String(chatId).toLowerCase();
+      if (!a.dir || !chatsMod.desktopChats(a.dir).has(key)) throw err('missing', 'That chat is no longer there.');
+      const elsewhere = data.accounts.some((o) => o.id !== a.id && o.dir && chatsMod.desktopChats(o.dir).has(key));
+      if (!elsewhere) throw err('not_shared', 'This chat is not shared with another account.');
+
+      const { dirs, ok } = await scanner.scan();
+      if (!ok) throw err('scan_failed', "Couldn't check whether its Claude window is open. Try again.");
+      if (dirs.map(P.normalizeDir).includes(P.normalizeDir(a.dir))) {
+        throw err('window_open', `Close ${a.label}'s Claude window first, then stop sharing.`);
+      }
+      await chatsMod.removeDesktopEntry({ profileDir: a.dir, cliSessionId: chatId });
+      return { ok: true };
     },
 
     /**

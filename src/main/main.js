@@ -565,7 +565,13 @@ if (!app.requestSingleInstanceLock()) {
                     log(`[chats] panel: ${info}`);
                     await wait(600);
                     await fsp.writeFile(`${base}-chats-1-panel.png`, (await win.webContents.capturePage()).toPNG());
-                    const opened = await js("(() => { const b = [...document.querySelectorAll('.chat-row button')].find(b => b.textContent.includes('Copy to') && !b.disabled); if (b) { b.click(); return true; } return false; })()");
+                    // An icon button's tooltip, as hovering shows it.
+                    const over = (type) => js(`document.querySelector('.chat-row .icon-btn')?.parentElement.dispatchEvent(new MouseEvent('${type}', { bubbles: true }))`);
+                    await over('mouseover');
+                    await wait(600);
+                    await fsp.writeFile(`${base}-chats-1b-tip.png`, (await win.webContents.capturePage()).toPNG());
+                    await over('mouseout');
+                    const opened = await js("(() => { const b = [...document.querySelectorAll('.chat-row button')].find(b => (b.getAttribute('aria-label') || '').startsWith('Copy') && !b.disabled); if (b) { b.click(); return true; } return false; })()");
                     log(`[chats] dialog opened: ${opened}`);
                     if (opened) {
                       await wait(600);

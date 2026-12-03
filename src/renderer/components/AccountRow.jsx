@@ -2,6 +2,7 @@ import React from 'react';
 import { AccountCheckPill } from './AccountCheck.jsx';
 import { bytes, relativeTime } from '../lib/format.js';
 import { Avatar } from './Avatar.jsx';
+import IconButton from './IconButton.jsx';
 
 export default function AccountRow({ account, running, scanOk, size, lastUsed, actions, compactView, onOpen }) {
   const isDefault = account.kind === 'default';
@@ -49,45 +50,37 @@ export default function AccountRow({ account, running, scanOk, size, lastUsed, a
             be running would be a lie. */}
         {running && scanOk ? (
           <>
-            <button className="primary" onClick={() => actions.show(account)} title="Bring this account's Claude window to the front">
-              Show
-            </button>
-            <button className="subtle" onClick={() => actions.close(account)} title="Close this Claude window">
-              Close
-            </button>
+            <IconButton icon="window" tone="primary" text="Show" label="Show"
+              hint="Brings this account's Claude window to the front" onClick={() => actions.show(account)} />
+            <IconButton icon="close" tone="strong" label="Close"
+              hint="Closes this account's Claude window" onClick={() => actions.close(account)} />
           </>
         ) : (
           <>
-            <button className="primary" onClick={() => actions.launch(account)} disabled={missing && !isDefault}>
-              Launch
-            </button>
+            <IconButton icon="play" tone="primary" text="Launch" label="Launch"
+              hint="Opens Claude as this account" onClick={() => actions.launch(account)} disabled={missing && !isDefault} />
             {/* Always there, so every row's buttons sit in the same places. */}
-            <button className="subtle" disabled title="Not running">Close</button>
+            <IconButton icon="close" tone="strong" label="Close" hint="Not running" disabled />
           </>
         )}
         {!compactView && (
           <>
-            <button className="ghost" onClick={() => actions.shortcut(account)}>Shortcut</button>
-            <button className="ghost" onClick={() => actions.useVsCodeAccount(account)} title="Make VS Code use this account">
-              Use in VS Code
-            </button>
-            <button className="ghost" onClick={() => actions.openTerminal(account)} title="Open a Claude Code terminal for this account">
-              Terminal
-            </button>
-            <button className="ghost" onClick={() => actions.startRename(account)}>Rename</button>
+            <span className="actions-gap" aria-hidden="true" />
+            <IconButton icon="shortcut" label="Shortcut"
+              hint="Puts a shortcut on your desktop that opens this account" onClick={() => actions.shortcut(account)} />
+            <IconButton icon="code" label="Use in VS Code"
+              hint="Makes VS Code's Claude Code use this account" onClick={() => actions.useVsCodeAccount(account)} />
+            <IconButton icon="terminal" label="Terminal"
+              hint="Opens a Claude Code terminal as this account" onClick={() => actions.openTerminal(account)} />
+            <IconButton icon="rename" label="Rename"
+              hint="Changes this account's name in Multi-Claude" onClick={() => actions.startRename(account)} />
             {missing && !isDefault ? (
-              <button className="ghost" onClick={() => actions.forget(account)} title="Remove from this list only">
-                Forget
-              </button>
+              <IconButton icon="forget" label="Forget"
+                hint="Removes it from this list only" onClick={() => actions.forget(account)} />
             ) : (
-              <button
-                className="ghost"
-                onClick={() => actions.startDelete(account)}
-                disabled={isDefault}
-                title={isDefault ? 'The default account cannot be deleted.' : 'Delete permanently'}
-              >
-                Delete
-              </button>
+              <IconButton icon="trash" tone="danger" label="Delete"
+                hint={isDefault ? 'The default account cannot be deleted' : 'Deletes this account and its profile folder for good'}
+                onClick={() => actions.startDelete(account)} disabled={isDefault} />
             )}
           </>
         )}

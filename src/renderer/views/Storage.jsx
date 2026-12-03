@@ -1,5 +1,6 @@
 import React from 'react';
 import HelpMenu from '../components/HelpMenu.jsx';
+import IconButton from '../components/IconButton.jsx';
 import StatTile from '../components/StatTile.jsx';
 import StackedBar from '../charts/StackedBar.jsx';
 import { bytes } from '../lib/format.js';
@@ -40,7 +41,8 @@ export default function Storage({ storage, running, scanOk, actions }) {
           <div className="sub">Disk used by each Claude profile.</div>
         </div>
         <span className="spacer" />
-        <button className="ghost" onClick={actions.refreshStorage}>Recalculate</button>
+        <IconButton icon="refresh" label="Recalculate"
+          hint="Measures every account's folder again" onClick={actions.refreshStorage} />
         <HelpMenu />
       </div>
 

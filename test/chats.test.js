@@ -347,6 +347,19 @@ test('desktopChats maps a profile\'s Code-tab chats to their titles; listChats c
   assert.deepStrictEqual(list.map((c) => c.id), [ID2]);
 });
 
+test('removeDesktopEntry takes one chat out of a profile\'s Code-tab list and nothing else', async () => {
+  const base = tmp();
+  const { profile, dir } = desktopProfile(base);
+  await chats.addDesktopEntry({ profileDir: profile, cliSessionId: ID2, cwd: base, title: 'Shared', entryId: ENTRY_ID });
+  assert.strictEqual(chats.desktopChats(profile).size, 2);
+  assert.strictEqual(await chats.removeDesktopEntry({ profileDir: profile, cliSessionId: ID2 }), 1);
+  assert.deepStrictEqual([...chats.desktopChats(profile).keys()], [ID]);
+  assert.ok(fs.existsSync(path.join(dir, 'scheduled-tasks.json')));
+  // Not listed: nothing removed.
+  assert.strictEqual(await chats.removeDesktopEntry({ profileDir: profile, cliSessionId: ID2 }), 0);
+  await refuses(chats.removeDesktopEntry({ profileDir: profile, cliSessionId: 'nope' }), 'bad_id');
+});
+
 test('copyChat may copy inside one folder only under a new id; removeChatFiles undoes it', async () => {
   const base = tmp();
   const cc = path.join(base, 'home');

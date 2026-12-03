@@ -1692,6 +1692,82 @@ test('an account lists its own Claude Desktop Code-tab chats from ~/.claude, tag
   fs.rmSync(home, { recursive: true, force: true });
 });
 
+test('shareChat lists the same chat in another account\'s Code tab; unshareChat takes it out again', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-home-'));
+  let runningDirs = [];
+  const h = harness({ isAlive: () => false, homeClaudeDir: home,
+    scanner: { scan: async () => ({ dirs: runningDirs, ok: true }) } });
+  await h.svc.init();
+  const work = await h.svc.add({ label: 'Work' });
+  const other = await h.svc.add({ label: 'Other' });
+  const project = path.join(h.base, 'project');
+  fs.mkdirSync(project);
+  seedChat(home, project);
+  const entry = (acc, name, cliSessionId, title) => {
+    const dir = path.join(acc.dir, 'claude-code-sessions', 'a', 'b');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `local_${name}.json`), JSON.stringify({
+      sessionId: `local_${name}`, cliSessionId, cwd: project, title,
+      createdAt: 1, lastActivityAt: 1, isArchived: false, model: 'm', permissionMode: 'default', remoteMcpServersConfig: []
+    }));
+    return dir;
+  };
+  // Work's Code tab made the chat; Other has used its Code tab for something else.
+  entry(work, '00000000-0000-4000-8000-000000000000', CHAT_ID, 'Desktop title');
+  const otherDir = entry(other, '00000000-0000-4000-8000-000000000001', '99999999-8888-4777-8666-555555555555', 'theirs');
+
+  // Only chats kept in ~/.claude can be shared.
+  await assert.rejects(() => h.svc.shareChat({ fromId: work.id, toId: other.id, chatId: CHAT_ID, source: 'account' }),
+    (e) => e.code === 'unsupported');
+  await assert.rejects(() => h.svc.shareChat({ fromId: work.id, toId: work.id, chatId: CHAT_ID, source: 'desktop' }),
+    (e) => e.code === 'same_account');
+  runningDirs = [other.dir];
+  await assert.rejects(() => h.svc.shareChat({ fromId: work.id, toId: other.id, chatId: CHAT_ID, source: 'desktop' }),
+    (e) => e.code === 'window_open');
+
+  runningDirs = [];
+  const r = await h.svc.shareChat({ fromId: work.id, toId: other.id, chatId: CHAT_ID, source: 'desktop' });
+  assert.strictEqual(r.id, CHAT_ID);
+  // Still one conversation: nothing was copied.
+  assert.deepStrictEqual(fs.readdirSync(path.join(home, 'projects', 'proj')), [`${CHAT_ID}.jsonl`]);
+  const added = fs.readdirSync(otherDir).filter((n) => !n.includes('00000000-0000-4000-8000-000000000001'));
+  assert.strictEqual(added.length, 1);
+  const e = JSON.parse(fs.readFileSync(path.join(otherDir, added[0]), 'utf8'));
+  assert.strictEqual(e.cliSessionId, CHAT_ID);
+  assert.strictEqual(e.title, 'Desktop title');
+
+  // Both accounts list it, each naming the other.
+  const inOther = await h.svc.listChats({ id: other.id });
+  assert.deepStrictEqual(inOther.map((c) => [c.id, c.source, c.sharedWith]),
+    [[CHAT_ID, 'desktop', [{ id: work.id, label: 'Work' }]]]);
+  assert.deepStrictEqual((await h.svc.listChats({ id: work.id }))[0].sharedWith, [{ id: other.id, label: 'Other' }]);
+
+  // Behind: the other account used the chat after this one last did. Use here clears it.
+  assert.strictEqual((await h.svc.listChats({ id: work.id }))[0].behind, false);
+  const theirs = path.join(otherDir, added[0]);
+  fs.writeFileSync(theirs, JSON.stringify({ ...e, lastActivityAt: Date.now() - 60000 }));
+  assert.strictEqual((await h.svc.listChats({ id: work.id }))[0].behind, true);
+  assert.strictEqual((await h.svc.listChats({ id: other.id }))[0].behind, false);
+  await h.svc.usedChatHere({ id: work.id, chatId: CHAT_ID });
+  assert.strictEqual((await h.svc.listChats({ id: work.id }))[0].behind, false);
+
+  await assert.rejects(() => h.svc.shareChat({ fromId: work.id, toId: other.id, chatId: CHAT_ID, source: 'desktop' }),
+    (x) => x.code === 'exists');
+
+  // Stop sharing: only while that account's window is closed, and only its own entry goes.
+  runningDirs = [other.dir];
+  await assert.rejects(() => h.svc.unshareChat({ id: other.id, chatId: CHAT_ID }), (x) => x.code === 'window_open');
+  runningDirs = [];
+  await h.svc.unshareChat({ id: other.id, chatId: CHAT_ID });
+  assert.deepStrictEqual(await h.svc.listChats({ id: other.id }), []);
+  assert.deepStrictEqual((await h.svc.listChats({ id: work.id }))[0].sharedWith, []);
+  assert.ok(fs.existsSync(path.join(home, 'projects', 'proj', `${CHAT_ID}.jsonl`)), 'the conversation is kept');
+  // A chat no other account lists is not shared: it must not vanish from its only Code tab.
+  await assert.rejects(() => h.svc.unshareChat({ id: work.id, chatId: CHAT_ID }), (x) => x.code === 'not_shared');
+  cleanup(h);
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
 test('copyChatToDesktop: refuses while the target window is open; copies inside ~/.claude and lists it', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-home-'));
   let runningDirs = [];
