@@ -125,13 +125,18 @@ function createService(deps) {
 
   // Where an account's Claude Code chats live (Copy a chat to another account). The
   // Default account also shows ~/.claude: plain `claude` and Claude Desktop's
-  // Code tab keep their chats there.
+  // Code tab keep their chats there. Every other account shows only the
+  // ~/.claude chats its own Claude profile's Code tab lists ('desktop'):
+  // that list is the only record of whose they are.
   function chatSources(a) {
     const out = [];
     const cc = ccDirFor(a);
     if (cc) out.push({ source: 'account', dir: cc });
     const home = deps.homeClaudeDir;
-    if (a.kind === 'default' && home && !(cc && P.samePath(home, cc))) out.push({ source: 'home', dir: home });
+    if (home && !(cc && P.samePath(home, cc))) {
+      if (a.kind === 'default') out.push({ source: 'home', dir: home });
+      else if (a.dir) out.push({ source: 'desktop', dir: home, own: true });
+    }
     return out;
   }
   // Naming and ending one chat's Claude Code process (closeChat).
@@ -151,9 +156,14 @@ function createService(deps) {
     kill: async (pid) => { try { process.kill(Number(pid), 'SIGTERM'); } catch { /* already gone */ } }
   });
 
-  function chatSourceDir(a, source) {
+  // The folder holding one of this account's chats. A 'desktop' source is the
+  // shared ~/.claude, so the chat must be one this account's Code tab lists.
+  function chatSourceDir(a, source, chatId) {
     const s = chatSources(a).find((x) => x.source === source);
     if (!s) throw err('unsupported', 'Chats are not available here.');
+    if (s.own && !chatsMod.desktopChats(a.dir).has(String(chatId).toLowerCase())) {
+      throw err('missing', 'That chat is no longer there.');
+    }
     return s.dir;
   }
 
@@ -1249,14 +1259,32 @@ function createService(deps) {
 
     /**
      * This account's Claude Code chats, newest first, each tagged with its
-     * source: 'account' (the account's own folder) or 'home' (~/.claude, for
-     * the Default account only).
+     * source: 'account' (the account's own folder), 'home' (all of ~/.claude,
+     * for the Default account only) or 'desktop' (the ~/.claude chats this
+     * account's own Claude Desktop Code tab lists).
      */
     async listChats({ id }) {
       const a = find(id);
       const out = [];
       for (const s of chatSources(a)) {
-        for (const c of chatsMod.listChats(s.dir, { isAlive: deps.isAlive })) out.push({ ...c, source: s.source });
+        if (s.source === 'account') {
+          for (const c of chatsMod.listChats(s.dir, { isAlive: deps.isAlive })) out.push({ ...c, source: s.source });
+          continue;
+        }
+        // ~/.claude: Claude Desktop keeps a Code-tab chat's real title in the
+        // profile's own list, so that title wins.
+        const mine = chatsMod.desktopChats(a.dir);
+        if (s.own && mine.size === 0) continue;
+        const opts = { isAlive: deps.isAlive, ...(s.own ? { only: new Set(mine.keys()) } : {}) };
+        for (const c of chatsMod.listChats(s.dir, opts)) {
+          const d = mine.get(c.id.toLowerCase());
+          // remoteControl: true/false for this account's own Code-tab chats,
+          // null where it is not known (other chats in ~/.claude).
+          out.push({
+            ...c, title: (d && d.title) || c.title, source: s.source,
+            remoteControl: d ? d.remoteControl : null
+          });
+        }
       }
       out.sort((x, y) => y.lastUsed - x.lastUsed);
       return out;
@@ -1273,7 +1301,7 @@ function createService(deps) {
       const b = find(toId);
       if (a.id === b.id) throw err('same_account', 'Pick a different account to copy to.');
       if (!['copy', 'move', 'new'].includes(mode)) throw err('bad_mode', 'Unknown copy mode.');
-      const fromDir = chatSourceDir(a, source);
+      const fromDir = chatSourceDir(a, source, chatId);
 
       const found = await requireCli();
       // Check the sign-in before touching the target at all: an account
@@ -1309,7 +1337,7 @@ function createService(deps) {
       const a = find(fromId);
       const b = find(toId);
       if (a.id === b.id) throw err('same_account', 'Pick a different account to copy to.');
-      const fromDir = chatSourceDir(a, source);
+      const fromDir = chatSourceDir(a, source, chatId);
       const home = deps.homeClaudeDir;
       if (!home) throw err('unsupported', 'Claude Desktop chats are not available here.');
       if (!b.dir || !fs.existsSync(b.dir)) throw err('missing', `${b.label}'s Claude profile folder is missing.`);
@@ -1341,7 +1369,7 @@ function createService(deps) {
      */
     async closeChat({ id, chatId, source = 'account' }) {
       const a = find(id);
-      const dir = chatSourceDir(a, source);
+      const dir = chatSourceDir(a, source, chatId);
       return chatsMod.closeChat({
         ccDir: dir, id: chatId, isAlive: deps.isAlive,
         nameOf: chatProcess.nameOf, kill: chatProcess.kill,
@@ -1352,7 +1380,7 @@ function createService(deps) {
     /** Continue one of this account's chats in a terminal. */
     async resumeChat({ id, chatId, source = 'account' }) {
       const a = find(id);
-      const dir = chatSourceDir(a, source);
+      const dir = chatSourceDir(a, source, chatId);
       const chat = chatsMod.listChats(dir, { isAlive: deps.isAlive }).find((c) => c.id === chatId);
       if (!chat) throw err('missing', 'That chat is no longer there.');
       if (!chat.folderExists) throw err('folder_missing', "The chat's project folder is not on this PC.");

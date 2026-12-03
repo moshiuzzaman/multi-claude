@@ -183,7 +183,7 @@ function listDirs(dir) {
  * Every chat in this Claude Code folder, newest first:
  * { id, title, cwd, folderExists, size, lastUsed, running }.
  */
-function listChats(ccDir, { isAlive = defaultIsAlive } = {}) {
+function listChats(ccDir, { isAlive = defaultIsAlive, only = null } = {}) {
   const projects = path.join(ccDir, 'projects');
   const running = runningIds(ccDir, isAlive);
   const out = [];
@@ -193,6 +193,8 @@ function listChats(ccDir, { isAlive = defaultIsAlive } = {}) {
     for (const name of names) {
       const m = CHAT_FILE.exec(name);
       if (!m) continue;
+      // `only`: a set of chat ids to keep (one profile's Code-tab chats).
+      if (only && !only.has(m[1].toLowerCase())) continue;
       const file = path.join(projects, proj, name);
       let st;
       try { st = fs.statSync(file); } catch { continue; }
@@ -416,6 +418,39 @@ function newestDesktopEntry(profileDir) {
   return best;
 }
 
+/**
+ * The chats a profile's Code tab lists: Map of chat id (lower case) ->
+ * { title, remoteControl }: the title is Claude Desktop's own, or null when it
+ * has none; remoteControl is whether Remote Control was turned on for the chat.
+ * Their transcripts are in ~/.claude, shared by every profile, so this list is
+ * the only record of which account a Code-tab chat belongs to.
+ */
+function desktopChats(profileDir) {
+  const out = new Map();
+  if (!profileDir) return out;
+  const root = path.join(profileDir, 'claude-code-sessions');
+  for (const a of listDirs(root)) {
+    for (const b of listDirs(path.join(root, a))) {
+      const dir = path.join(root, a, b);
+      let names;
+      try { names = fs.readdirSync(dir); } catch { continue; }
+      for (const name of names) {
+        if (!LOCAL_ENTRY.test(name)) continue;
+        try {
+          const e = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+          if (!e || typeof e.cliSessionId !== 'string' || !UUID.test(e.cliSessionId)) continue;
+          const t = typeof e.title === 'string' ? e.title.trim() : '';
+          out.set(e.cliSessionId.toLowerCase(), {
+            title: t && !PLACEHOLDER_TITLES.has(t.toLowerCase()) ? clip(t) : null,
+            remoteControl: e.remoteControlUserEnabled === true
+          });
+        } catch { /* one being written */ }
+      }
+    }
+  }
+  return out;
+}
+
 function looksLikeEntry(e) {
   return e && typeof e === 'object' &&
     typeof e.sessionId === 'string' && e.sessionId.startsWith('local_') &&
@@ -472,6 +507,6 @@ async function addDesktopEntry({ profileDir, cliSessionId, cwd, title, completed
 }
 
 module.exports = {
-  listChats, copyChat, closeChat, removeChatFiles, addDesktopEntry, newestDesktopEntry,
+  listChats, copyChat, closeChat, removeChatFiles, addDesktopEntry, newestDesktopEntry, desktopChats,
   findChat, describe, parseLines, UUID
 };

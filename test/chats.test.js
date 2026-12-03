@@ -322,6 +322,31 @@ test('addDesktopEntry refuses a profile with no Code-tab chats, or an unknown en
   assert.ok(!fs.existsSync(path.join(dir, `local_${ENTRY_ID}.json`)));
 });
 
+test('desktopChats maps a profile\'s Code-tab chats to their titles; listChats can keep only those', () => {
+  const base = tmp();
+  const { profile, dir } = desktopProfile(base);
+  // A second entry with only a placeholder title, and one that is not a chat.
+  fs.writeFileSync(path.join(dir, 'local_11111111-0000-4000-8000-000000000000.json'), JSON.stringify({
+    sessionId: 'local_11111111-0000-4000-8000-000000000000', cliSessionId: ID2, title: 'New session',
+    remoteControlUserEnabled: true, bridgeSessionIds: ['session_x']
+  }));
+  fs.writeFileSync(path.join(dir, 'local_22222222-0000-4000-8000-000000000000.json'), '{ not json');
+  const map = chats.desktopChats(profile);
+  assert.deepStrictEqual([...map.keys()].sort(), [ID, ID2].sort());
+  assert.strictEqual(map.get(ID).title, 'theirs');
+  assert.strictEqual(map.get(ID2).title, null);
+  // Remote Control: on only where Claude Desktop recorded it as turned on.
+  assert.strictEqual(map.get(ID).remoteControl, false);
+  assert.strictEqual(map.get(ID2).remoteControl, true);
+  assert.strictEqual(chats.desktopChats(path.join(base, 'nope')).size, 0);
+
+  const cc = path.join(base, 'home');
+  seed(cc, { cwd: base });
+  seed(cc, { id: ID2, cwd: base });
+  const list = chats.listChats(cc, { isAlive: dead, only: new Set([ID2]) });
+  assert.deepStrictEqual(list.map((c) => c.id), [ID2]);
+});
+
 test('copyChat may copy inside one folder only under a new id; removeChatFiles undoes it', async () => {
   const base = tmp();
   const cc = path.join(base, 'home');

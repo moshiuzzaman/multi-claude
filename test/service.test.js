@@ -1644,6 +1644,54 @@ test('the Default account also lists ~/.claude chats, tagged home; other account
   fs.rmSync(home, { recursive: true, force: true });
 });
 
+test('an account lists its own Claude Desktop Code-tab chats from ~/.claude, tagged desktop', async () => {
+  const OTHER = '99999999-8888-4777-8666-555555555555';
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-home-'));
+  const h = harness({ isAlive: () => false, homeClaudeDir: home });
+  await h.svc.init();
+  const [def] = await h.svc.list();
+  const work = await h.svc.add({ label: 'Work' });
+  const project = path.join(h.base, 'project');
+  fs.mkdirSync(project);
+  seedChat(home, project);
+  // Another chat in ~/.claude that is not Work's.
+  fs.writeFileSync(path.join(home, 'projects', 'proj', `${OTHER}.jsonl`),
+    JSON.stringify({ type: 'user', sessionId: OTHER, cwd: project, message: { role: 'user', content: 'not theirs' } }) + '\n');
+
+  // Work's Code tab made CHAT_ID, and gave it its own title.
+  const listDir = path.join(work.dir, 'claude-code-sessions', 'a', 'b');
+  fs.mkdirSync(listDir, { recursive: true });
+  fs.writeFileSync(path.join(listDir, 'local_00000000-0000-4000-8000-000000000000.json'), JSON.stringify({
+    sessionId: 'local_00000000-0000-4000-8000-000000000000', cliSessionId: CHAT_ID, cwd: project, title: 'Desktop title',
+    createdAt: 1, lastActivityAt: 1, isArchived: false, remoteControlUserEnabled: true
+  }));
+
+  const list = await h.svc.listChats({ id: work.id });
+  assert.deepStrictEqual(list.map((c) => [c.id, c.source, c.title]), [[CHAT_ID, 'desktop', 'Desktop title']]);
+  assert.strictEqual(list[0].remoteControl, true);
+  // The Default account still lists everything in ~/.claude. Remote Control is
+  // only known for its own Code-tab chats, so here it is unknown (null).
+  const all = await h.svc.listChats({ id: def.id });
+  assert.strictEqual(all.length, 2);
+  assert.deepStrictEqual(all.map((c) => c.remoteControl), [null, null]);
+
+  // Continue: a terminal on ~/.claude, nothing written into it.
+  const before = fs.readdirSync(home).sort();
+  await h.svc.resumeChat({ id: work.id, chatId: CHAT_ID, source: 'desktop' });
+  assert.deepStrictEqual(h.terminals.at(-1), { dir: home, args: ['--resume', CHAT_ID] });
+  assert.deepStrictEqual(fs.readdirSync(home).sort(), before);
+
+  // A ~/.claude chat that is not this account's cannot be reached through it.
+  await assert.rejects(() => h.svc.resumeChat({ id: work.id, chatId: OTHER, source: 'desktop' }),
+    (e) => e.code === 'missing');
+  await assert.rejects(() => h.svc.closeChat({ id: work.id, chatId: OTHER, source: 'desktop' }),
+    (e) => e.code === 'missing');
+  await assert.rejects(() => h.svc.copyChat({ fromId: work.id, toId: def.id, chatId: OTHER, source: 'desktop' }),
+    (e) => e.code === 'missing');
+  cleanup(h);
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
 test('copyChatToDesktop: refuses while the target window is open; copies inside ~/.claude and lists it', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-home-'));
   let runningDirs = [];

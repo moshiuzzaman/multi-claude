@@ -15,7 +15,8 @@ function folderName(p) {
 }
 
 /**
- * One account's Claude Code chats (Terminal and VS Code), with Continue and
+ * One account's Claude Code chats (Terminal, VS Code and its Claude Desktop
+ * Code tab), with Continue and
  * "Copy to…" for a chat that was started in the wrong account.
  */
 export default function ChatsPanel({ account, accounts, actions, running = [], scanOk = false }) {
@@ -48,7 +49,10 @@ export default function ChatsPanel({ account, accounts, actions, running = [], s
   const resume = async (c) => {
     try {
       await api.resumeChat(account.id, c.id, c.source);
-      actions.notify(`Continuing "${c.title || 'Untitled chat'}" in a terminal for ${account.label}.`);
+      // A Code-tab chat lives in ~/.claude, so the terminal uses plain claude's sign-in.
+      actions.notify(c.source === 'account'
+        ? `Continuing "${c.title || 'Untitled chat'}" in a terminal for ${account.label}.`
+        : `Continuing "${c.title || 'Untitled chat'}" in a terminal, as the account plain claude is signed in to.`);
     } catch (e) { actions.notify(e.message, true); }
   };
 
@@ -112,7 +116,8 @@ export default function ChatsPanel({ account, accounts, actions, running = [], s
         )}
         {chats && chats.length === 0 && !loadError && (
           <div className="note">
-            No Claude Code chats yet. Chats from this account&apos;s Terminal and VS Code show here.
+            No Claude Code chats yet. Chats from this account&apos;s Terminal, VS Code and Claude
+            Desktop Code tab show here.
           </div>
         )}
 
@@ -131,18 +136,31 @@ export default function ChatsPanel({ account, accounts, actions, running = [], s
                       {c.source === 'home' && (
                         <span className="pill" title="In ~/.claude: plain claude and Claude Desktop's Code tab keep chats here">~/.claude</span>
                       )}
+                      {c.source === 'desktop' && (
+                        <span className="pill" title="From this account's Claude Desktop Code tab. Kept in ~/.claude, which every account's Code tab shares">Code tab</span>
+                      )}
                     </div>
                     <div className="chat-meta" title={c.cwd || ''}>
                       {folderName(c.cwd)}{!c.folderExists ? ' (missing)' : ''}  ·  {relativeTime(c.lastUsed)}  ·  {bytes(c.size)}
                     </div>
                   </div>
+                  {typeof c.remoteControl === 'boolean' && (
+                    <div className="chat-status">
+                      {c.remoteControl ? (
+                        <span className="pill accent" title="Remote Control is turned on for this chat in Claude Desktop">Remote on</span>
+                      ) : (
+                        <span className="pill" title="Remote Control is off for this chat in Claude Desktop">Remote off</span>
+                      )}
+                    </div>
+                  )}
                   <div className="chat-actions">
                     {c.running ? (
                       <button className="subtle" onClick={() => setClosing(c)} title="End this chat's Claude Code process, so it can be copied">
                         Close
                       </button>
                     ) : (
-                      <button className="ghost" onClick={() => resume(c)} disabled={!!blocked} title={blocked || 'Continue this chat in a terminal'}>
+                      <button className="ghost" onClick={() => resume(c)} disabled={!!blocked} title={blocked || (c.source === 'account' ? 'Continue this chat in a terminal'
+                          : 'Continue this chat in a terminal. It runs as the account plain claude is signed in to')}>
                         Continue
                       </button>
                     )}
@@ -184,7 +202,7 @@ export default function ChatsPanel({ account, accounts, actions, running = [], s
               This ends the Claude Code process running this chat. Anything Claude is doing in it
               right now stops; the conversation so far is kept and can be continued or copied.
             </p>
-            {closing.source === 'home' && (
+            {closing.source !== 'account' && (
               <p>If it is open in Claude Desktop&apos;s Code tab, that tab shows it as stopped.</p>
             )}
             <div className="buttons">

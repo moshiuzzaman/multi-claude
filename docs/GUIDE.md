@@ -221,19 +221,26 @@ the account.
 
 ## Claude Code chats
 
-Each account's page lists its **Claude Code chats**: the ones from its Terminal and VS Code.
-The **Default** account also lists the chats in `~/.claude`, which is where plain `claude`
-and Claude Desktop's **Code tab** keep theirs (tagged `~/.claude`).
+Each account's page lists its **Claude Code chats**: the ones from its Terminal and VS Code,
+and the ones from its own Claude Desktop **Code tab** (tagged `Code tab`).
+
+Claude Desktop keeps every account's Code-tab chats together in `~/.claude`, where plain
+`claude` keeps its chats too. The **Default** account lists everything in that folder
+(tagged `~/.claude`).
 
 Each chat shows its title, project folder, when it was last used and its size. A **green
 dot** means it is open right now.
+
+A `Code tab` chat also shows **Remote on** or **Remote off**: whether Remote Control is
+turned on for it, as Claude Desktop recorded it. Multi-Claude only shows this. Turn Remote
+Control on or off in Claude Desktop itself.
 
 **Search** the list with the box at its top: type part of a chat's title or its project
 folder. Every word you type must match. **Esc** or **×** clears it.
 
 | Button | What it does |
 |---|---|
-| **Continue** | Opens a terminal as this account, in the chat's folder, carrying on the chat |
+| **Continue** | Opens a terminal as this account, in the chat's folder, carrying on the chat. A `Code tab` or `~/.claude` chat continues as the account plain `claude` is signed in to |
 | **Close** (open chats only) | Ends that chat's Claude Code, after asking. The conversation so far is kept |
 | **Copy to…** | Copies the chat to another account (below) |
 

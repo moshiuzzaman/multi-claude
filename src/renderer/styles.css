@@ -1777,6 +1777,9 @@ button.uf-icon:hover:not(:disabled) { background: var(--gloss-neutral-hover); bo
   overflow: hidden; text-overflow: ellipsis; white-space: pre;
 }
 .chat-actions { display: flex; gap: 6px; flex-shrink: 0; }
+/* Remote Control tag, between a chat's name and its buttons. */
+.chat-status { display: flex; align-items: center; flex-shrink: 0; }
+.chat-status .pill { white-space: nowrap; }
 
 .modal.copy-chat { max-width: 480px; }
 .copy-step { margin-top: 16px; }
