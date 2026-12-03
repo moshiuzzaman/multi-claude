@@ -10,6 +10,8 @@ import IconButton, { Tip } from './IconButton.jsx';
 const SHOWN = 6;
 
 const isShared = (c) => Array.isArray(c.sharedWith) && c.sharedWith.length > 0;
+/** The other accounts a chat is shared with, as "Anika" or "Anika, Work". */
+const sharedNames = (c) => (isShared(c) ? c.sharedWith.map((a) => a.label).join(', ') : '');
 
 // Where a chat is kept, as a short word at the start of its details line.
 const SOURCE_LABEL = { desktop: 'Code tab', home: '~/.claude' };
