@@ -321,7 +321,7 @@ When a copy is refused, the dialog says why:
 |---|---|
 | *Close this chat first* | Use **Close** on the chat, or close it where it is open |
 | *Close Anika's Claude window first* | Close that account's window (the dialog has a button) |
-| *That account's Claude window has no Code-tab chats yet* | Open its Code tab once, then copy again |
+| *Anika has no Code-tab chats yet* | Start one chat in the Code tab of that account's Claude window, then try again. The dialog says this as soon as you pick the account, before any window is closed |
 | *… isn't signed in to Claude Code yet* | Sign it in from its page (**Live limits**), then copy again |
 | *The chat's project folder … is not on this PC* | The chat can only continue in its own folder |
 | *This chat's format isn't supported yet* | Claude Code changed its format; nothing was changed |

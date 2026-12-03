@@ -173,6 +173,13 @@ function createService(deps) {
     return s.dir;
   }
 
+  // Said before the account's window is closed, never after.
+  function needCodeTab(b) {
+    if (!chatsMod.newestDesktopEntry(b.dir)) {
+      throw err('no_desktop_list', `${b.label} has no Code-tab chats yet. Start one chat in its Claude window's Code tab, then try again.`);
+    }
+  }
+
   const vscode = deps.vscode || {
     find: () => vscodeMod.findVsCode(),
     isRunning: () => vscodeMod.createVsCodeProbe({ runPowerShell: deps.runPowerShell }).isRunning(),
@@ -1359,6 +1366,7 @@ function createService(deps) {
       const home = deps.homeClaudeDir;
       if (!home) throw err('unsupported', 'Claude Desktop chats are not available here.');
       if (!b.dir || !fs.existsSync(b.dir)) throw err('missing', `${b.label}'s Claude profile folder is missing.`);
+      needCodeTab(b);
 
       const { dirs, ok } = await scanner.scan();
       if (!ok) throw err('scan_failed', "Couldn't check whether its Claude window is open. Try again.");
@@ -1389,6 +1397,16 @@ function createService(deps) {
      * start and writes it back). The two accounts take turns: a window that
      * already has the chat loaded does not re-read it.
      */
+    /**
+     * Whether a chat can be added to this account's Code tab. It can only when
+     * the account already has one Code-tab chat: that chat shows where Claude
+     * Desktop keeps the list. Asked before anything is closed for a copy.
+     */
+    async codeTabReady({ id }) {
+      const a = find(id);
+      return { ready: !!(a.dir && fs.existsSync(a.dir) && chatsMod.newestDesktopEntry(a.dir)) };
+    },
+
     async shareChat({ fromId, toId, chatId, source = 'desktop' }) {
       const a = find(fromId);
       const b = find(toId);
@@ -1405,6 +1423,7 @@ function createService(deps) {
       if (!chat) throw err('missing', 'That chat is no longer there.');
       if (!chat.folderExists) throw err('folder_missing', "The chat's project folder is not on this PC.");
       if (chatsMod.desktopChats(b.dir).has(key)) throw err('exists', `${b.label} already has this chat.`);
+      needCodeTab(b);
 
       const { dirs, ok } = await scanner.scan();
       if (!ok) throw err('scan_failed', "Couldn't check whether its Claude window is open. Try again.");

@@ -491,7 +491,7 @@ async function addDesktopEntry({ profileDir, cliSessionId, cwd, title, completed
   const newest = newestDesktopEntry(profileDir);
   if (!newest) {
     throw err('no_desktop_list',
-      "That account's Claude window has no Code-tab chats yet. Open its Code tab once, then copy again.");
+      "That account has no Code-tab chats yet. Start one chat in its Claude window's Code tab, then try again.");
   }
   if (!looksLikeEntry(newest.entry)) {
     throw err('unsupported_desktop',

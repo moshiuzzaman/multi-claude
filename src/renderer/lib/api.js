@@ -53,6 +53,7 @@ export const api = {
   shareChat: (fromId, toId, chatId, source) => call('shareChat', { fromId, toId, chatId, source }),
   unshareChat: (id, chatId) => call('unshareChat', { id, chatId }),
   usedChatHere: (id, chatId) => call('usedChatHere', { id, chatId }),
+  codeTabReady: (id) => call('codeTabReady', { id }),
   createShortcut: (id, icon) => call('createShortcut', { id, ...(icon || {}) }),
   setColor: (id, color, icon) => call('setColor', { id, color, ...(icon || {}) }),
   saveIcon: (id, icon) => call('saveIcon', { id, ...icon }),

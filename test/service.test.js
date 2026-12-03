@@ -1823,6 +1823,29 @@ test('copyChatToDesktop removes the copied transcript when the Code-tab list can
   fs.rmSync(home, { recursive: true, force: true });
 });
 
+test('an account with no Code-tab chats is refused before its window has to be closed', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-home-'));
+  const h = harness({ isAlive: () => false, homeClaudeDir: home });
+  await h.svc.init();
+  const [def] = await h.svc.list();
+  const work = await h.svc.add({ label: 'Work' }); // never used its Code tab
+  const project = path.join(h.base, 'project');
+  fs.mkdirSync(project);
+  seedChat(home, project);
+  fs.mkdirSync(work.dir, { recursive: true });
+  assert.deepStrictEqual(await h.svc.codeTabReady({ id: work.id }), { ready: false });
+
+  // Its window is open: the answer must still be "no Code-tab chats", not
+  // "close its window first", which would be closed for nothing.
+  h.svc._setScannerForTest({ scan: async () => ({ dirs: [work.dir], ok: true }) });
+  await assert.rejects(() => h.svc.copyChatToDesktop({ fromId: def.id, toId: work.id, chatId: CHAT_ID, source: 'home' }),
+    (e) => e.code === 'no_desktop_list' && /Work has no Code-tab chats yet/.test(e.message));
+  await assert.rejects(() => h.svc.shareChat({ fromId: def.id, toId: work.id, chatId: CHAT_ID, source: 'home' }),
+    (e) => e.code === 'no_desktop_list');
+  cleanup(h);
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
 test('copyChat with open: false copies without opening a terminal', async () => {
   const { h, def, work, toDir } = await chatHarness();
   h.authReply.value = { loggedIn: true };

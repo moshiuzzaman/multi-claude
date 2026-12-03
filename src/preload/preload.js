@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('multiClaude', {
   shareChat: call('shareChat'),
   unshareChat: call('unshareChat'),
   usedChatHere: call('usedChatHere'),
+  codeTabReady: call('codeTabReady'),
   createShortcut: call('createShortcut'),
   locateExe: call('locateExe'),
   scan: call('scan'),

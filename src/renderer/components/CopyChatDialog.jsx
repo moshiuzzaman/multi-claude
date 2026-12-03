@@ -28,22 +28,40 @@ export default function CopyChatDialog({ chat, from, accounts, running = [], sca
   const [toDesktop, setToDesktop] = useState(true);
   const [toCode, setToCode] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [closingWindow, setClosingWindow] = useState(false);
+  const [closingWindow, setClosingWindow] = useState(null); // id of the account being closed
   const [closedHere, setClosedHere] = useState([]); // windows closed from this dialog
+  const [foundOpen, setFoundOpen] = useState([]); // windows a copy found open after all
+  const [ready, setReady] = useState({}); // account id -> can its Code tab take a chat
   const [error, setError] = useState(null);
   const cancelRef = useRef(null);
 
   useEffect(() => { cancelRef.current?.focus(); }, []);
 
+  // Asked as soon as an account is picked, so nobody closes a window for a
+  // copy that could never have worked.
+  useEffect(() => {
+    if (!toId || ready[toId] !== undefined) return;
+    let live = true;
+    api.codeTabReady(toId)
+      .then((r) => { if (live) setReady((m) => ({ ...m, [toId]: !!r.ready })); })
+      .catch(() => { /* the copy itself will say what is wrong */ });
+    return () => { live = false; };
+  }, [toId, ready]);
+
   const to = accounts.find((a) => a.id === toId) || null;
   const title = chat.title || 'Untitled chat';
-  const isOpen = (a) => scanOk && running.includes(a.id) && !closedHere.includes(a.id);
+  const isOpen = (a) => scanOk && (running.includes(a.id) || foundOpen.includes(a.id)) && !closedHere.includes(a.id);
   // Only chats kept in ~/.claude (Code-tab chats) can be shared.
   const canShare = chat.source !== 'account';
   const sharing = canShare && mode === 'share';
-  const windowBlocks = !!(to && (sharing || toDesktop) && isOpen(to));
+  const toCodeTab = sharing || toDesktop;
+  // The account has no Code-tab chat yet, so nothing can be added to its list.
+  const notReady = !!(to && toCodeTab && ready[to.id] === false);
+  const windowBlocks = !!(to && toCodeTab && !notReady && isOpen(to));
+  // Sharing: the first account's window may stay open, closing it is offered.
+  const fromOpen = sharing && !!to && !notReady && isOpen(from);
   const nothingTicked = !sharing && !toDesktop && !toCode;
-  const canCopy = !!to && !nothingTicked && !windowBlocks && !busy && !closingWindow;
+  const canCopy = !!to && !nothingTicked && !notReady && !windowBlocks && !busy && !closingWindow;
 
   const run = async () => {
     if (!canCopy) return;
@@ -73,23 +91,36 @@ export default function CopyChatDialog({ chat, from, accounts, running = [], sca
       onDone({ to, title, places: done });
     } catch (e) {
       const partly = done.length ? ` Already copied to: ${done.join(', ')}.` : '';
-      setError(`${e.message}${partly}`);
+      if (e.code === 'window_open') {
+        // Its window is open after all: bring back the Close button.
+        setClosedHere((c) => c.filter((id) => id !== to.id));
+        setFoundOpen((c) => (c.includes(to.id) ? c : [...c, to.id]));
+        setError(partly ? partly.trim() : null);
+      } else if (e.code === 'no_desktop_list') {
+        setReady((m) => ({ ...m, [to.id]: false }));
+        setError(partly ? partly.trim() : null);
+      } else {
+        setError(`${e.message}${partly}`);
+      }
       setBusy(false);
     }
   };
 
-  const closeWindow = async () => {
-    if (!to || closingWindow) return;
-    setClosingWindow(true);
+  const closeWindow = async (a) => {
+    if (!a || closingWindow) return;
+    setClosingWindow(a.id);
     setError(null);
     try {
-      const r = await api.closeAccount(to.id);
-      if (r.stillRunning) setError(`${to.label}'s Claude window is still closing. Try again in a moment.`);
-      else setClosedHere((c) => [...c, to.id]);
+      const r = await api.closeAccount(a.id);
+      if (r.stillRunning) setError(`${a.label}'s Claude window is still closing. Try again in a moment.`);
+      else {
+        setFoundOpen((c) => c.filter((id) => id !== a.id));
+        setClosedHere((c) => [...c, a.id]);
+      }
     } catch (e) {
       setError(e.message);
     }
-    setClosingWindow(false);
+    setClosingWindow(null);
   };
 
   const tick = (set) => (e) => { set(e.target.checked); setError(null); };
@@ -181,14 +212,36 @@ export default function CopyChatDialog({ chat, from, accounts, running = [], sca
         </div>
         )}
 
+        {notReady && (
+          <div className="copy-window-warn">
+            <span>
+              <strong>{to.label} has no Code-tab chats yet.</strong> Start one chat in the Code tab of its
+              Claude window, then come back. Multi-Claude needs one chat there to find that account&apos;s list.
+              {!sharing && ' Or untick the Code tab and copy to Terminal & VS Code only.'}
+            </span>
+          </div>
+        )}
+
         {windowBlocks && (
           <div className="copy-window-warn">
             <span>
               <strong>{to.label}&apos;s Claude window is open.</strong> It has to be closed while the chat is
               added to its Code tab. Anything running in it stops.
             </span>
-            <button onClick={closeWindow} disabled={closingWindow || busy}>
-              {closingWindow ? 'Closing…' : `Close ${to.label}'s window`}
+            <button onClick={() => closeWindow(to)} disabled={!!closingWindow || busy}>
+              {closingWindow === to.id ? 'Closing…' : `Close ${to.label}'s window`}
+            </button>
+          </div>
+        )}
+
+        {fromOpen && (
+          <div className="copy-window-warn optional">
+            <span>
+              <strong>{from.label}&apos;s Claude window is open too.</strong> It can stay open. Close it if you
+              are moving to {to.label} now, so only one account uses the chat. Anything running in it stops.
+            </span>
+            <button onClick={() => closeWindow(from)} disabled={!!closingWindow || busy}>
+              {closingWindow === from.id ? 'Closing…' : `Close ${from.label}'s window`}
             </button>
           </div>
         )}
